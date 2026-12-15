@@ -18,11 +18,6 @@ export class AnnounceCommand implements DiscordCommand {
         .setName('announce')
         .setDescription('Create an announcement (Admin only)')
         .addStringOption(option =>
-            option.setName('channel')
-                .setDescription('Comma-separated channel names or #mentions. Leave blank for the current channel.')
-                .setRequired(false)
-        )
-        .addStringOption(option =>
             option.setName('title')
                 .setDescription('The announcement title')
                 .setRequired(true)
@@ -31,6 +26,11 @@ export class AnnounceCommand implements DiscordCommand {
             option.setName('message')
                 .setDescription('The announcement message')
                 .setRequired(true)
+        )
+        .addStringOption(option =>
+            option.setName('channel')
+                .setDescription('Comma-separated channel names or #mentions. Leave blank for the current channel.')
+                .setRequired(false)
         );
 
     async execute(interaction: ChatInputCommandInteraction): Promise<void> {

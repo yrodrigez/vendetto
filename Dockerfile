@@ -9,11 +9,7 @@ WORKDIR /app
 
 COPY package.json pnpm-lock.yaml .npmrc pnpm-workspace.yaml ./
 
-RUN if [ "$TARGETARCH" = "arm64" ]; then \
-      CFLAGS="-DOPUS_ARM_MAY_HAVE_NEON_INTR" pnpm install --frozen-lockfile; \
-    else \
-      pnpm install --frozen-lockfile; \
-    fi
+RUN pnpm install --frozen-lockfile
 
 COPY . .
 RUN pnpm build
