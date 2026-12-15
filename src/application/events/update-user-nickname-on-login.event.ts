@@ -28,12 +28,11 @@ export class UpdateUserNicknameOnMemberJoinEvent implements DiscordEvent {
             return;
         }
 
-        this.logger.log(member.guild.id, `Nickname candidate found for user ${member.user.toString()} on login: ${candidate.characterName}`).catch(console.error);
-        const { error } = await this.updateNicknameUseCase.execute(member.user.id, candidate.characterName, member.guild.id);
+        const { memberId, error } = await this.updateNicknameUseCase.execute(member.user.id, candidate.characterName, member.guild.id);
         if (error) {
             console.error(`Failed to update nickname for user ${member.user.tag} in guild ${member.guild.name}:`, error);
             this.logger.log(member.guild.id, `Failed to update nickname for user ${member.user.toString()} on login.`).catch(console.error);
-        } else {
+        } else if (memberId) {
             console.log(`Successfully updated nickname for user ${member.user.tag} in guild ${member.guild.name}`);
             this.logger.log(member.guild.id, `Successfully updated nickname for user ${member.user.toString()} on login.`).catch(console.error);
         }

@@ -50,11 +50,6 @@ export class SyncDiscordNicknamesWorkflow extends WorkflowWithSchedule<{ guildId
         const allMemebers = await this.discordApi.findAllMembers(this.input.guildId)
         await Promise.all(this.candidates.map(async candidate => {
             try {
-                if (candidate.discordUserId === '600220534885711893') {
-                    console.log(`Skipping nickname update for user ${candidate.discordUserId} (excluded user)`)
-                    return;
-                }
-
                 const member = allMemebers.find(m => m.id === candidate.discordUserId);
                 if (!member) {
                     console.log(`Discord user ${candidate.discordUserId} not found in guild ${this.input.guildId}. Skipping nickname update.`)
@@ -65,7 +60,6 @@ export class SyncDiscordNicknamesWorkflow extends WorkflowWithSchedule<{ guildId
                     console.log(`Nickname for Discord user ${candidate.discordUserId} is already up to date. Skipping.`)
                     return;
                 }
-                console.log(`Updating nickname for Discord user ${candidate.discordUserId} to "${candidate.characterName}" in guild ${this.input.guildId}`)
                 const result = await this.discordApi.updateNickname(
                     candidate.discordUserId,
                     candidate.characterName,

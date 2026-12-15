@@ -1,5 +1,5 @@
 import { DiscordApiPort } from "@/application/ports/outbound/discord-api.port";
-import { Client, Collection, GatewayIntentBits, GuildMember, OAuth2Guild, Guild } from 'discord.js';
+import { Client, Collection, GatewayIntentBits, GuildMember, OAuth2Guild, Guild, PermissionFlagsBits } from 'discord.js';
 import { getEnvironment } from "../../infrastructure/environment";
 import threadPool from "../../util/thread-pool";
 
@@ -167,6 +167,9 @@ export class DiscordApiAdapter implements DiscordApiPort {
                 throw new Error(`Guild with ID ${guildId} not found`);
             }
             const member = await guild.members.fetch(discordUserId);
+            if (!member.manageable || !guild.members.me?.permissions.has(PermissionFlagsBits.ManageNicknames)) {
+                return;
+            }
             const originalNickname = member.nickname || member.user.username;
             await member.setNickname(nickname);
             return {
