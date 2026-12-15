@@ -1,4 +1,4 @@
-name: Deploy to Cloudflare Workers
+name: Deploy to Coolify
 
 on:
   push:
@@ -12,9 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     name: Deploy
     steps:
-      - name: Deploy
+      - name: Trigger Coolify deployment
+        env:
+          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
-          curl --request GET \
-            --url "${{ secrets.COOLIFY_WEBHOOK_URL }}" \
-            --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            --fail --silent --show-error
+          curl --request POST \
+            --url "$COOLIFY_WEBHOOK_URL" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN" \
+            --write-out '\nCoolify HTTP %{response_code}\n' \
+            --fail-with-body --silent --show-error
