@@ -37,6 +37,7 @@ export async function ensureClientReady() {
 const guildsCache: Map<string, Guild> = new Map();
 const membersCache: Map<string, { members: Collection<string, GuildMember>, fetchedAt: number }> = new Map();
 const MEMBERS_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const memberTasks: Map<string, Promise<Collection<string, GuildMember>>> = new Map();
 
 export async function getGuilds(): Promise<Collection<string, OAuth2Guild>> {
     const client = await getDiscordClient();
@@ -62,7 +63,8 @@ export class DiscordApiAdapter implements DiscordApiPort {
             if (!guild) {
                 throw new Error(`Guild with ID ${guildId} not found`);
             }
-            const members = guild.members.cache;
+
+            const members = await this.fetchAllMembers(guildId);
             return members.map(member => member);
         });
     }
@@ -133,13 +135,24 @@ export class DiscordApiAdapter implements DiscordApiPort {
         if (cached && Date.now() - cached.fetchedAt < MEMBERS_CACHE_TTL_MS) {
             return cached.members;
         }
-        const guild = await this.getGuild(guildId);
-        if (!guild) {
-            throw new Error(`Guild with ID ${guildId} not found`);
-        }
-        const members = await guild.members.fetch();
-        membersCache.set(guildId, { members, fetchedAt: Date.now() });
-        return members;
+
+        const pendingTask = memberTasks.get(guildId);
+        if (pendingTask) return pendingTask;
+
+        const task = (async () => {
+            const guild = await this.getGuild(guildId);
+            if (!guild) {
+                throw new Error(`Guild with ID ${guildId} not found`);
+            }
+
+            const members = await guild.members.fetch();
+            membersCache.set(guildId, { members, fetchedAt: Date.now() });
+
+            return members
+        })().finally(() => memberTasks.delete(guildId))
+
+        memberTasks.set(guildId, task)
+        return task;
     }
 
     async findMembersInRole(guildId: string, roleName: string): Promise<GuildMember[]> {

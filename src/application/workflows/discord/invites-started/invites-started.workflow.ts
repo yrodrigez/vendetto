@@ -4,6 +4,7 @@ import { WorkflowRepositoryPort } from "@/application/ports/outbound/database/wo
 import { ProcessDeliveryUseCase } from "@/application/usecases/delivery/ProcessDeliveryUseCase";
 import { Retryable, Step, WorkflowName, WorkflowWithRetries } from "@/application/workflows/workflow";
 import { RaidResetRepository } from "@/domain/raid/raid-reset.repository";
+import { type RaidParticipant } from "@/domain/raid/models";
 
 export type InvitesStartedWorkflowInput = {
     resetId: string;
@@ -11,7 +12,7 @@ export type InvitesStartedWorkflowInput = {
 
 @WorkflowName('Invites Started Delivery')
 export class InvitesStartedWorkflow extends WorkflowWithRetries<InvitesStartedWorkflowInput> {
-    private participantsData: any[] = [];
+    private participantsData: RaidParticipant[] = [];
 
     constructor(
         private readonly raidResetRepository: RaidResetRepository,
@@ -68,11 +69,11 @@ export class InvitesStartedWorkflow extends WorkflowWithRetries<InvitesStartedWo
 
         // Ensure characterName is available in targetData so we can inject it
         const target = participants.map(p => ({ discordId: p.id }));
-        const targetData = participants.map((p: any) => ({
+        const targetData = participants.map(p => ({
             discordId: p.id,
             raidName: p.raidName,
             resetId: this.input.resetId,
-            characterName: p.characterName || 'Champion'
+            characterName: p.name || 'Champion'
         }));
 
         const delivery = await this.deliveryRepository.findDeliveryByName('invitesStarted');

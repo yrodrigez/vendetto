@@ -94,12 +94,18 @@ export class SupabaseRaidResetRepository implements RaidResetRepository {
         const supabase = createServerComponentClient();
         const { data: participants, error } = await supabase
             .from('ev_raid_participant')
-            .select('member_id, raid:raid_resets!inner(name, raid_date), details')
+            .select('member_id, raid:raid_resets!inner(name, raid_date), details, member:ev_member!inner(character, user_id)')
             .eq('raid_id', resetId)
             .gte('raid_resets.raid_date', new Date().toISOString())
-            .eq('details->>status', 'confirmed')
+            .in('details->>status', ['confirmed', 'late'])
             .overrideTypes<Array<{
                 member_id: string;
+                member: {
+                    character: {
+                        name: string
+                    }
+                    user_id: string
+                };
                 raid: {
                     name: string;
                     raid_date: string;
@@ -111,8 +117,7 @@ export class SupabaseRaidResetRepository implements RaidResetRepository {
             }>>();
 
         if (error) {
-            console.error('Error fetching participants', error);
-            return [];
+            throw new Error(`Error fetching participants: ${error?.message || 'Uknown error'}`)
         }
 
         if (!participants.length) {
@@ -121,21 +126,52 @@ export class SupabaseRaidResetRepository implements RaidResetRepository {
 
         const { data: discordUsers, error: discordError } = await supabase
             .from('discord_members')
-            .select('discord_user_id, name')
+            .select('discord_user_id, name, member_id')
             .in('member_id', participants.map(p => p.member_id));
 
         if (discordError) {
-            console.error('Error fetching discord users', discordError);
-            return [];
+            throw new Error(`Error fetching discord_members: ${discordError?.message || 'Uknown error'}`)
         }
 
-        return discordUsers.map(user => ({
-            id: user.discord_user_id,
-            name: user.name,
-            //@ts-ignore
-            raidName: participants[0].raid.name,
-            role: participants.find(p => p.member_id === user.discord_user_id)?.details.role || 'unknown',
-        }));
+        const { data: discordOauth, error: discordOauthError } = await supabase
+            .schema('ev_auth')
+            .from('oauth_providers')
+            .select('user_id, discord_id:provider_user_id')
+            .in('user_id', participants.map(x => x.member.user_id))
+            .eq('provider', 'discord_oauth');
+
+        if (discordOauthError) {
+            throw new Error(`Error fetching oauth_providers: ${discordOauthError?.message || 'Uknown error'}`)
+        }
+
+        const members = new Map<string, { id: string, name: string, raidName: string, role: string }>();
+        const raidName = participants[0].raid.name;
+
+        discordUsers?.forEach(user => {
+            const participant = participants.find(p => p.member_id === user.member_id)
+            if (!participant) return;
+            const characterName = participant.member.character.name
+            members.set(user.discord_user_id, {
+                id: user.discord_user_id,
+                name: characterName,
+                raidName: raidName,
+                role: participant?.details.role || 'unknown',
+            })
+        });
+
+        discordOauth?.forEach(oauth => {
+            const participant = participants.find(p => p.member.user_id === oauth.user_id)
+            if (!participant) return;
+            const characterName = participant.member.character.name
+            members.set(oauth.discord_id, {
+                id: oauth.discord_id,
+                name: characterName,
+                raidName: raidName,
+                role: participant?.details.role || 'unknown',
+            })
+        })
+
+        return [...members.values()]
     }
 
     async findOpenReservations(): Promise<RaidReset[]> {
